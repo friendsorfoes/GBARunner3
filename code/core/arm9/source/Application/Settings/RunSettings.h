@@ -37,4 +37,8 @@ public:
 
     /// @brief Specifies whether the bios boot animation should be skipped.
     bool16 skipBiosIntro = false;
+
+    /// @brief Specifies whether the cartridge real time clock should be emulated for a game
+    ///        that is not known to have one, such as a rom hack.
+    bool16 enableRtc = false;
 };
