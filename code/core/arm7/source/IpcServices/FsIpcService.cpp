@@ -5,6 +5,10 @@
 #include "dldi.h"
 #include "FsIpcService.h"
 
+// A read or write of the card can fail now and then. The arm9 has no way to
+// recover from that, so try a few times before giving up.
+#define SECTOR_IO_ATTEMPTS  4
+
 void FsIpcService::Start()
 {
     if (isDSiMode())
@@ -56,24 +60,40 @@ void FsIpcService::SetupDldi(const fs_ipc_cmd_t* cmd) const
 
 void FsIpcService::DldiReadSectors(const fs_ipc_cmd_t* cmd) const
 {
-    _DLDI_readSectors_ptr(cmd->sector, cmd->count, cmd->buffer);
+    for (int i = 0; i < SECTOR_IO_ATTEMPTS; i++)
+    {
+        if (_DLDI_readSectors_ptr(cmd->sector, cmd->count, cmd->buffer))
+            break;
+    }
     ipc_setArm7SyncBits(ipc_getArm9SyncBits());
 }
 
 void FsIpcService::DldiWriteSectors(const fs_ipc_cmd_t* cmd) const
 {
-    _DLDI_writeSectors_ptr(cmd->sector, cmd->count, cmd->buffer);
+    for (int i = 0; i < SECTOR_IO_ATTEMPTS; i++)
+    {
+        if (_DLDI_writeSectors_ptr(cmd->sector, cmd->count, cmd->buffer))
+            break;
+    }
     ipc_setArm7SyncBits(ipc_getArm9SyncBits());
 }
 
 void FsIpcService::DsiSdReadSectors(const fs_ipc_cmd_t* cmd) const
 {
-    SDMMC_readSectors(SDMMC_DEV_CARD, cmd->sector, cmd->buffer, cmd->count);
+    for (int i = 0; i < SECTOR_IO_ATTEMPTS; i++)
+    {
+        if (SDMMC_readSectors(SDMMC_DEV_CARD, cmd->sector, cmd->buffer, cmd->count) == SDMMC_ERR_NONE)
+            break;
+    }
     ipc_setArm7SyncBits(ipc_getArm9SyncBits());
 }
 
 void FsIpcService::DsiSdWriteSectors(const fs_ipc_cmd_t* cmd) const
 {
-    SDMMC_writeSectors(SDMMC_DEV_CARD, cmd->sector, cmd->buffer, cmd->count);
+    for (int i = 0; i < SECTOR_IO_ATTEMPTS; i++)
+    {
+        if (SDMMC_writeSectors(SDMMC_DEV_CARD, cmd->sector, cmd->buffer, cmd->count) == SDMMC_ERR_NONE)
+            break;
+    }
     ipc_setArm7SyncBits(ipc_getArm9SyncBits());
 }
