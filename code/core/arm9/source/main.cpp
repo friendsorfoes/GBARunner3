@@ -196,6 +196,24 @@ static void applyBiosJitPatches()
 
 static bool sIsMultibootImage;
 
+[[gnu::section(".ewram.bss")]]
+static char sSavePath[(FF_LFN_BUF + 1) * 2];
+
+/// @brief Builds the save file path by replacing the extension of the rom path with .sav
+static const char* getSavePath(const char* romPath)
+{
+    const char* fileName = strrchr(romPath, '/');
+    const char* extension = strrchr(fileName ? fileName : romPath, '.');
+    u32 length = extension ? extension - romPath : strlen(romPath);
+    if (length + sizeof(".sav") > sizeof(sSavePath))
+    {
+        err_showFatalError("The path of the ROM file is too long.");
+    }
+    memcpy(sSavePath, romPath, length);
+    memcpy(sSavePath + length, ".sav", sizeof(".sav"));
+    return sSavePath;
+}
+
 /// @brief Determines whether the rom file is a multiboot image that must be run from ewram.
 ///        This is a port of the heuristic used by mGBA (GBAIsMB).
 static bool detectMultibootImage(const u8* image, u32 imageSize)
@@ -575,16 +593,8 @@ extern "C" void gbaRunnerMain(int argc, char* argv[])
     applyBiosVmPatches();
     const char* romPath = argc > 1 ? argv[1] : DEFAULT_ROM_FILE_PATH;
     loadGbaRom(romPath);
-    char* romExtension = strrchr(romPath, '.');
-    if (romExtension)
-    {
-        romExtension[1] = 's';
-        romExtension[2] = 'a';
-        romExtension[3] = 'v';
-        romExtension[4] = '\0';
-    }
     loadGameSpecificSettings();
-    handleSave(romPath);
+    handleSave(getSavePath(romPath));
     SelfModifyingPatches().ApplyPatches(gAppSettingsService.GetAppSettings().runSettings);
 
     waitSplashScreenAnimation();
