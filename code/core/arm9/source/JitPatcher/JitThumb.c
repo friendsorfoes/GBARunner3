@@ -115,6 +115,16 @@ void jit_processThumbBlock(u16* ptr)
     } while ((u32)++ptr < (u32)blockEnd);
 }
 
+/// @brief When a branch in the linear rom window goes outside of the window, the GBA
+///        address of the destination is returned, which causes a prefetch abort that
+///        moves the window. Otherwise 0 is returned.
+static inline u32 getRomWindowLeavingBranchDestination(const u16* instructionPtr, u32 branchDestination)
+{
+    if (rlin_isDsAddressInWindow((u32)instructionPtr) && !rlin_isDsAddressInWindow(branchDestination & ~1))
+        return rlin_dsToGba(branchDestination);
+    return 0;
+}
+
 [[gnu::section(".itcm")]]
 u16* jit_handleThumbBCond(u16* instructionPtr, u32 instruction, bool conditionPass)
 {
@@ -125,6 +135,13 @@ u16* jit_handleThumbBCond(u16* instructionPtr, u32 instruction, bool conditionPa
     u32 offset = ((instruction & 0x3F) << 2) | auxBits;
 
     u32 branchDestination = (u32)instructionPtr + 5 + ((int)(offset << 24) >> 23);
+
+    u32 leavingDestination = getRomWindowLeavingBranchDestination(instructionPtr, branchDestination);
+    if (leavingDestination)
+    {
+        // keep the branch patched
+        return conditionPass ? (u16*)leavingDestination : (u16*)((u32)instructionPtr + 3);
+    }
 
     u32 address;
     u32 otherAddress;
@@ -187,6 +204,9 @@ u16* jit_handleThumbUndefined(u32 instruction, u16* instructionPtr, u32* registe
         logAddress(0xE000);
         logAddress(branchDestination);
 #endif
+        u32 leavingDestination = getRomWindowLeavingBranchDestination(instructionPtr, branchDestination);
+        if (leavingDestination)
+            return (u16*)leavingDestination;
         *instructionPtr = 0xE000 | offset;
         dc_drainWriteBuffer();
         ic_invalidateAll();
@@ -203,6 +223,9 @@ u16* jit_handleThumbUndefined(u32 instruction, u16* instructionPtr, u32* registe
         logAddress(branchDestination);
 #endif
         registers[9] = (u32)instructionPtr + 3;
+        u32 leavingDestination = getRomWindowLeavingBranchDestination(instructionPtr, branchDestination);
+        if (leavingDestination)
+            return (u16*)leavingDestination;
         *instructionPtr = 0xF800 | offset;
         dc_drainWriteBuffer();
         ic_invalidateAll();
