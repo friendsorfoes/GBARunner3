@@ -10,6 +10,7 @@
             "0x087E4448",
             "0x087E4454",
             "0x087E4460"
-        ]
+        ],
+        "enableWramICache": false
     }
 }

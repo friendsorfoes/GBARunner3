@@ -9,6 +9,7 @@
             "0x0800022C",
             "0x08000238",
             "0x08000248"
-        ]
+        ],
+        "enableWramICache": false
     }
 }

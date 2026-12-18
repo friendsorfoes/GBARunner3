@@ -27,6 +27,7 @@
             "0x08FE13E0",
             "0x08FE13E4",
             "0x08FE1480"
-        ]
+        ],
+        "enableWramICache": false
     }
 }
