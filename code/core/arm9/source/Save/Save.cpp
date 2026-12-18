@@ -25,7 +25,12 @@ FIL gSaveFile alignas(32);
 [[gnu::section(".ewram.bss"), gnu::aligned(32)]]
 gba_save_shared_t gGbaSaveShared;
 
-static DWORD sClusterTable[64];
+/// @brief Size of the cluster link map of the save file. This is enough for
+///        a 128 KB save in 512 byte clusters that are all fragmented.
+#define SAVE_CLUSTER_TABLE_LENGTH   514
+
+[[gnu::section(".ewram.bss")]]
+static DWORD sClusterTable[SAVE_CLUSTER_TABLE_LENGTH];
 static u32 sSkipSaveCheckInstruction;
 
 bool sav_tryPatchFunction(const u32* signature, u32 saveSwiNumber, void* patchFunction)
@@ -40,9 +45,14 @@ bool sav_tryPatchFunction(const u32* signature, u32 saveSwiNumber, void* patchFu
 
 static void loadSaveClusterMap(void)
 {
-    sClusterTable[0] = sizeof(sClusterTable) / sizeof(DWORD);
+    sClusterTable[0] = SAVE_CLUSTER_TABLE_LENGTH;
     gSaveFile.cltbl = sClusterTable;
-    f_lseek(&gSaveFile, CREATE_LINKMAP);
+    if (f_lseek(&gSaveFile, CREATE_LINKMAP) != FR_OK)
+    {
+        // an incomplete table cannot be used, fall back to normal seeking
+        gLogger->Log(LogLevel::Error, "Creating save cluster table failed\n");
+        gSaveFile.cltbl = nullptr;
+    }
 }
 
 static void fillSaveFile(u32 start, u32 end)
