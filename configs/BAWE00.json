@@ -1,5 +1,6 @@
 {
     "runSettings": {
-        "enableWramICache": false
+        "enableWramICache": false,
+        "enableJit": false
     }
 }
