@@ -28,6 +28,7 @@
 #include "JitPatcher/JitArm.h"
 #include "Peripherals/Sound/GbaSound9.h"
 #include "Patches/HarvestMoonPatches.h"
+#include "Gui/FatalError.h"
 #include "Patches/BadMixerPatch.h"
 #include "Application/Settings/AppSettingsService.h"
 #include "GbaHeader.h"
@@ -547,8 +548,7 @@ extern "C" void gbaRunnerMain(int argc, char* argv[])
 
     if (!mountResult)
     {
-        GFX_PLTT_BG_MAIN[0] = 0x1F << 10;
-        while (1);
+        err_showFatalError("Could not mount the SD card.");
     }
 
     // if (Environment::SupportsAgbSemihosting())
