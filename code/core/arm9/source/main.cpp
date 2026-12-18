@@ -127,9 +127,13 @@ static bool mountAgbSemihosting()
 static void loadGbaBios()
 {
     memset(&gFile, 0, sizeof(gFile));
-    f_open(&gFile, BIOS_FILE_PATH, FA_OPEN_EXISTING | FA_READ);
-    UINT br;
-    f_read(&gFile, gGbaBios, 16 * 1024, &br);
+    UINT br = 0;
+    if (f_open(&gFile, BIOS_FILE_PATH, FA_OPEN_EXISTING | FA_READ) != FR_OK ||
+        f_read(&gFile, gGbaBios, 16 * 1024, &br) != FR_OK ||
+        br != 16 * 1024)
+    {
+        err_showFatalError("Could not load the GBA BIOS.\nPut a 16 KB GBA BIOS at /_gba/bios.bin");
+    }
     f_close(&gFile);
 }
 
