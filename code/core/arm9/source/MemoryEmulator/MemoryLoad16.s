@@ -97,11 +97,18 @@ arm_func memu_load16Io
     ldr r12,= memu_load16IoTable
     sub r9, r8, #0x04000000
     cmp r9, #0x20C
-        bhs memu_load16Undefined
+        bhs load16IoHigh
     ldrh r12, [r12, r9]
     tst r8, #1
         bne load16IoUnaligned
     bx r12
+
+load16IoHigh:
+    // the halfword after POSTFLG reads as zero
+    ldr r12,= 0x302
+    cmp r9, r12
+        beq memu_load16UndefinedZero
+    b memu_load16Undefined
 
 load16IoUnaligned:
     push {lr}

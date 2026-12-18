@@ -553,9 +553,15 @@ ITCM_CODE static void dmaStartImmediate(int channel, GbaDmaChannel* dmaIoBase, u
 
 ITCM_CODE static void dmaStart(int channel, GbaDmaChannel* dmaIoBase, u32 control)
 {
+    u32 mode = (control >> GBA_DMA_CONTROL_MODE_SHIFT) & GBA_DMA_CONTROL_MODE_MASK;
+    if ((control & GBA_DMA_CONTROL_ROM_DREQ) ||
+        (channel == 0 && mode == GBA_DMA_CONTROL_MODE_SPECIAL))
+    {
+        // the dma never starts, but stays enabled
+        dmaIoBase->control = control;
+        return;
+    }
     dmaIoBase->control = control & ~GBA_DMA_CONTROL_ENABLED;
-    if (control & GBA_DMA_CONTROL_ROM_DREQ)
-        return; // rom dreq
     switch ((control >> GBA_DMA_CONTROL_MODE_SHIFT) & GBA_DMA_CONTROL_MODE_MASK)
     {
         case GBA_DMA_CONTROL_MODE_IMMEDIATE:

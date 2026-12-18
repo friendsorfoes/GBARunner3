@@ -138,7 +138,7 @@ void gbas_writeSoundRegister(u32 address, u32 value, u32 length)
         {
             if (address == GBA_REG_OFFS_SOUNDCNT_H)
             {
-                emu_ioRegisters[address] = value;
+                emu_ioRegisters[address] = value & 0x0F;
             }
             else if (address == (GBA_REG_OFFS_SOUNDCNT_H + 1))
             {
