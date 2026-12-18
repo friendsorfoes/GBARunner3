@@ -439,8 +439,38 @@ ITCM_CODE void dma_dmaSound(u32 channel)
     }
 }
 
+/// @brief Removes samples from the fifo that were read past the end of the buffer
+///        before the game restarted the stream.
+/// @note The mixer of most games (m4a) places the right buffer directly in front of
+///       the left buffer and restarts both dmas when the end is reached. The fifo of
+///       the left channel then holds data that follows the buffer, which can be
+///       anything and is heard as a click.
+static void dropSamplesPastEnd(int channel, u32 src)
+{
+    u32 src1 = *(const u32*)&emu_ioRegisters[GBA_REG_OFFS_DMA1SAD];
+    u32 src2 = *(const u32*)&emu_ioRegisters[GBA_REG_OFFS_DMA2SAD];
+    u32 bufferLength = src2 > src1 ? src2 - src1 : src1 - src2;
+    u32 excess = dma_state.channels[channel].curSrc - src - bufferLength;
+    // at most a full fifo
+    if (bufferLength == 0 || excess == 0 || excess > 32)
+        return;
+
+    gbas_direct_channel_t* directChannel = &gGbaSoundShared.directChannels[channel - 1];
+    dc_invalidateLine((void*)&directChannel->readOffset);
+    u32 writeOffset = directChannel->writeOffset;
+    u32 count = (writeOffset - directChannel->readOffset) & 7;
+    u32 words = excess >> 2;
+    // keep one word, as the arm7 may take one at the same time
+    if (count == 0)
+        return;
+    if (words > count - 1)
+        words = count - 1;
+    directChannel->writeOffset = (writeOffset - words) & 7;
+}
+
 ITCM_CODE static void dmaStartSound(int channel, GbaDmaChannel* dmaIoBase, u32 value)
 {
+    dropSamplesPastEnd(channel, dmaIoBase->src);
     dmaIoBase->control = value;
     dma_state.dmaFlags |= DMA_FLAG_SOUND(channel);
     vm_forcedIrqMask |= 1 << 16; // arm7 irq
