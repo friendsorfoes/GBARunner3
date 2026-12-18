@@ -252,14 +252,23 @@ static bool detectMultibootImage(const u8* image, u32 imageSize)
 
 static void loadGbaRom(const char* romPath)
 {
-    UINT br;
+    UINT br = 0;
     memset(&gFile, 0, sizeof(gFile));
-    f_open(&gFile, romPath, FA_OPEN_EXISTING | FA_READ);
+    if (f_open(&gFile, romPath, FA_OPEN_EXISTING | FA_READ) != FR_OK)
+    {
+        err_showFatalError("Could not open the ROM file.");
+    }
     sdc_init();
-    f_read(&gFile, &gRomHeader, sizeof(GbaHeader), &br);
+    if (f_read(&gFile, &gRomHeader, sizeof(GbaHeader), &br) != FR_OK || br != sizeof(GbaHeader))
+    {
+        err_showFatalError("Could not read the ROM header.");
+    }
     rlin_init(f_size(&gFile));
     f_lseek(&gFile, ROM_LINEAR_GBA_ADDRESS - 0x08000000);
-    f_read(&gFile, (void*)ROM_LINEAR_DS_ADDRESS, gRomLinear.size, &br);
+    if (f_read(&gFile, (void*)ROM_LINEAR_DS_ADDRESS, gRomLinear.size, &br) != FR_OK)
+    {
+        err_showFatalError("Could not read the ROM file.");
+    }
     if (br < gRomLinear.size)
     {
         // open bus beyond the end of the rom
