@@ -1,0 +1,6 @@
+{
+    "runSettings": {
+        "enableWramICache": false,
+        "forceDSModeArm9Clock": true
+    }
+}
