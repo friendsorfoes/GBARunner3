@@ -136,7 +136,7 @@ arm_func memu_store32Oam
     bx lr
 
 arm_func memu_store32Rom
-    bx lr
+    ldr pc,= memu_store32RomSlow
 
 arm_func memu_store32Sram
     tst r8, #3

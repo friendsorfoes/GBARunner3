@@ -81,6 +81,13 @@ void sdc_readRomBlocksDirect(u32 romBlock, u32 blockCount, void* dst);
 /// @brief Returns the size of the rom file in bytes.
 u32 sdc_getRomFileSize(void);
 
+/// @brief Reads bytes of the rom file directly from the sd card, bypassing the cache.
+///        Unlike the other functions this also works beyond the first 32MB of the rom file.
+/// @param romOffset The offset in the rom file to read from.
+/// @param length The number of bytes to read.
+/// @param dst The destination buffer.
+void sdc_readRomBytesDirect(u32 romOffset, u32 length, void* dst);
+
 #ifdef __cplusplus
 }
 #endif

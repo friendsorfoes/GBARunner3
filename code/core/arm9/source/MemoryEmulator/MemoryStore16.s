@@ -130,7 +130,7 @@ arm_func memu_store16Oam
     bx lr
 
 arm_func memu_store16Rom
-    bx lr
+    ldr pc,= memu_store16RomSlow
 
 arm_func memu_store16Sram
     tst r8, #1

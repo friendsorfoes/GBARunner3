@@ -37,6 +37,7 @@
 #include "MemoryProtectionUnit.h"
 #include "MemoryEmulator/RomDefs.h"
 #include "MemoryEmulator/RomLinear.h"
+#include "MemoryEmulator/RomMatrix.h"
 #include "Application/GbaDisplayConfigurationService.h"
 #include "Application/GbaBorderService.h"
 #include "Application/SplashScreen.h"
@@ -266,6 +267,12 @@ static void loadGbaRom(const char* romPath)
     if (sIsMultibootImage)
     {
         gLogger->Log(LogLevel::Debug, "Multiboot image detected\n");
+    }
+
+    mtx_init(f_size(&gFile), gRomHeader.gameCode);
+    if (gRomMatrixEnabled)
+    {
+        gLogger->Log(LogLevel::Debug, "3DMATRIX mapper enabled\n");
     }
 
     HarvestMoonPatches().TryApplyPatches(gRomHeader.gameCode);

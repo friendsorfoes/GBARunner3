@@ -363,6 +363,66 @@ void sdc_readRomBlocksDirect(u32 romBlock, u32 blockCount, void* dst)
     }
 }
 
+[[gnu::section(".ewram.bss"), gnu::aligned(32)]]
+static u8 sSectorTempBuffer[512];
+
+void sdc_readRomBytesDirect(u32 romOffset, u32 length, void* dst)
+{
+    // make sure no fetch is in progress
+    u32 irqs = fs_waitForCompletionOfCurrentTransaction(true);
+    if (isCurrentlyFetching())
+    {
+        finishFetch();
+    }
+    arm_restoreIrqs(irqs);
+
+    FsDevice device = gFile.obj.fs->pdrv == DEV_FAT ? FS_DEVICE_DLDI : FS_DEVICE_DSI_SD;
+    u8* dstPtr = (u8*)dst;
+    while (length > 0)
+    {
+        u32 sectorOffset = romOffset & 511;
+        u32 sector = getSdSectorOfRomBlock(romOffset >> SDC_BLOCK_SHIFT);
+        if (sector != 0)
+        {
+            sector += (romOffset & SDC_BLOCK_MASK) >> 9;
+        }
+        if (sector == 0)
+        {
+            // beyond the end of the file
+            u32 chunk = 512 - sectorOffset;
+            if (chunk > length)
+                chunk = length;
+            memset(dstPtr, 0xFF, chunk);
+            dstPtr += chunk;
+            romOffset += chunk;
+            length -= chunk;
+        }
+        else if (sectorOffset == 0 && length >= 512)
+        {
+            // read as many whole sectors as possible within this block at once
+            u32 count = length >> 9;
+            u32 sectorsLeftInBlock = (SDC_BLOCK_SIZE - (romOffset & SDC_BLOCK_MASK)) >> 9;
+            if (count > sectorsLeftInBlock)
+                count = sectorsLeftInBlock;
+            fs_readSectors(device, dstPtr, sector, count);
+            dstPtr += count << 9;
+            romOffset += count << 9;
+            length -= count << 9;
+        }
+        else
+        {
+            u32 chunk = 512 - sectorOffset;
+            if (chunk > length)
+                chunk = length;
+            fs_readSectors(device, sSectorTempBuffer, sector, 1);
+            memcpy(dstPtr, sSectorTempBuffer + sectorOffset, chunk);
+            dstPtr += chunk;
+            romOffset += chunk;
+            length -= chunk;
+        }
+    }
+}
+
 void sdc_init(void)
 {
     sRandomState = 0xA512ED48; // initial random seed
