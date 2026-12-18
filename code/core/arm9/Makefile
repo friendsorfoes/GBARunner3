@@ -42,6 +42,7 @@ SOURCES		:=	source \
 				source/MemoryEmulator/Thumb \
 				source/Patches \
 				source/Peripherals \
+				source/Peripherals/RomGpio \
 				source/Peripherals/Graphics \
 				source/Peripherals/Interrupts \
 				source/Peripherals/Sound \
@@ -150,7 +151,7 @@ DEPENDS	:=	$(OFILES:.o=.d)
 # to save space in vram.
 #---------------------------------------------------------------------------------
 ff.o: CFLAGS += -mthumb -Os
-JsonAppSettingsSerializer.o GbaBorderService.o GbaDisplayConfigurationService.o SplashScreen.o: CXXFLAGS += -mthumb -Os
+JsonAppSettingsSerializer.o GbaBorderService.o GbaDisplayConfigurationService.o SplashScreen.o RomGpio.o RomGpioRtc.o: CXXFLAGS += -mthumb -Os
  
 #---------------------------------------------------------------------------------
 # main targets
