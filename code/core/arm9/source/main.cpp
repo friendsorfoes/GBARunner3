@@ -28,6 +28,7 @@
 #include "JitPatcher/JitArm.h"
 #include "Peripherals/Sound/GbaSound9.h"
 #include "Patches/HarvestMoonPatches.h"
+#include "Peripherals/RomGpio/RomGpio.h"
 #include "Gui/FatalError.h"
 #include "Patches/BadMixerPatch.h"
 #include "Application/Settings/AppSettingsService.h"
@@ -627,6 +628,7 @@ extern "C" void gbaRunnerMain(int argc, char* argv[])
     setupJit();
     dma_init();
     gbas_init();
+    rio_init(gRomHeader.gameCode, false);
     dc_flushRange((void*)ROM_LINEAR_DS_ADDRESS, gRomLinear.size);
     dc_flushRange(gGbaBios, sizeof(gGbaBios));
     ic_invalidateAll();
