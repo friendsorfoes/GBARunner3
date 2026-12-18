@@ -12,6 +12,7 @@
 #include "MemoryEmulator/RomLinear.h"
 #include "IpcChannels.h"
 #include "GbaSaveIpcCommand.h"
+#include "Gui/FatalError.h"
 #include "Save.h"
 
 #define DEFAULT_SAVE_SIZE   (32 * 1024)
@@ -122,6 +123,13 @@ void sav_initializeSave(const SaveTypeInfo* saveTypeInfo, const char* savePath)
                 fillSaveFile(0, saveSize);
             }
         }
+    }
+
+    // without a complete save file progress would silently be lost
+    // games without a save tag may not save at all, so don't stop those
+    if (saveTypeInfo && !Environment::IsIsNitroEmulator() && f_size(&gSaveFile) < saveSize)
+    {
+        err_showFatalError("Could not create or open the save file.\nCheck that the SD card is not full\nand that the file is not read only.");
     }
 
     gGbaSaveShared.saveState = GBA_SAVE_STATE_CLEAN;
