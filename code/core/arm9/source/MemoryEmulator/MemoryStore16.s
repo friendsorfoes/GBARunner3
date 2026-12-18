@@ -133,17 +133,17 @@ arm_func memu_store16Rom
     ldr pc,= memu_store16RomSlow
 
 arm_func memu_store16Sram
+    // the save memory has an 8 bit bus, so only the byte of the address is written
     tst r8, #1
-        bxne lr
+    movne r9, r9, lsr #8
+    and r9, r9, #0xFF
     ldr r10,= gSaveData
     and r11, r8, sp, lsr #17
-    ldrh r11, [r10, r11]!
-    and r9, r9, #0xFF
-    orr r9, r9, r9, lsl #8
+    ldrb r11, [r10, r11]!
     cmp r9, r11
         bxeq lr
     ldr r12,= gGbaSaveShared
-    strh r9, [r10]
+    strb r9, [r10]
     mov r11, #1 // GBA_SAVE_STATE_DIRTY
     strb r11, [r12]
     mov r11, #0

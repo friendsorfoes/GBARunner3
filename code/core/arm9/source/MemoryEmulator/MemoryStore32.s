@@ -139,17 +139,17 @@ arm_func memu_store32Rom
     ldr pc,= memu_store32RomSlow
 
 arm_func memu_store32Sram
-    tst r8, #3
-        bxne lr
+    // the save memory has an 8 bit bus, so only the byte of the address is written
+    and r11, r8, #3
+    mov r11, r11, lsl #3
+    mov r9, r9, lsr r11
+    and r9, r9, #0xFF
     ldr r10,= gSaveData
     mov r11, r8, lsl #17
-    ldr r11, [r10, r11, lsr #17]!
-    and r9, r9, #0xFF
-    orr r9, r9, r9, lsl #8
-    orr r9, r9, r9, lsl #16
+    ldrb r11, [r10, r11, lsr #17]!
     cmp r9, r11
         bxeq lr
-    str r9, [r10]
+    strb r9, [r10]
     ldr r12,= gGbaSaveShared
     mov r11, #1 // GBA_SAVE_STATE_DIRTY
     strb r11, [r12]
