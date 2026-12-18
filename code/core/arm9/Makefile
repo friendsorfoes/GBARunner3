@@ -147,11 +147,16 @@ else
 DEPENDS	:=	$(OFILES:.o=.d)
 
 #---------------------------------------------------------------------------------
-# Code that is not performance critical is compiled as thumb optimized for size
-# to save space in vram.
+# Code that is not performance critical is optimized for size to save space in
+# vram. It must not be compiled as thumb: crt0 enables armv4t compatibility in
+# cp15, so pop {pc} and ldr pc cannot switch between arm and thumb.
 #---------------------------------------------------------------------------------
-ff.o: CFLAGS += -mthumb -Os
-JsonAppSettingsSerializer.o GbaBorderService.o GbaDisplayConfigurationService.o SplashScreen.o RomGpio.o RomGpioRtc.o: CXXFLAGS += -mthumb -Os
+ff.o: CFLAGS += -Oz
+JsonAppSettingsSerializer.o GbaBorderService.o GbaDisplayConfigurationService.o SplashScreen.o RomGpio.o RomGpioRtc.o: CXXFLAGS += -Oz
+main.o Save.o SaveTagScanner.o SaveFlash.o SelfModifyingPatches.o HarvestMoonPatches.o \
+UnalignedReadPatches.o BadMixerPatch.o PatchSwi.o RomLinear.o RomMatrix.o MemoryProtectionConfiguration.o: CXXFLAGS += -Oz
+tlsf.o mini-printf.o FatalError.o RomLinear.o RomMatrix.o BadMixerPatch.o FsIpc.o TimerStore.o GbaSound9.o JitCommon.o SystemIpc.o diskio.o ffsystem.o: CFLAGS += -Oz
+FsIpc.o TimerStore.o GbaSound9.o JitCommon.o SystemIpc.o OamManager.o RomGpio.o GlobalHeap.o Environment.o NitroEmulatorOutputStream.o Animator.o: CXXFLAGS += -Oz
  
 #---------------------------------------------------------------------------------
 # main targets

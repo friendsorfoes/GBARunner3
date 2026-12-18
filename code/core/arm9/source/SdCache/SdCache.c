@@ -28,7 +28,7 @@ void* sdc_romBlockToCacheBlock[SDC_ROM_BLOCK_COUNT];
 static u32 sRandomState;
 
 /// @brief Maps sd cache blocks to rom blocks.
-static u16 sCacheBlockToRomBlock[SDC_BLOCK_COUNT];
+[[gnu::section(".ewram.bss")]] static u16 sCacheBlockToRomBlock[SDC_BLOCK_COUNT];
 
 /// @brief The number of usable blocks in the cache. This can be less than the
 ///        total number of cache blocks when some blocks are permanently loaded.
