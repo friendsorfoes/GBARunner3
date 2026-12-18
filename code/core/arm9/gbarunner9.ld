@@ -218,7 +218,6 @@ SECTIONS
 		KEEP (RegDispCnt.o(.itcm))
 		KEEP (Input.o(.itcm))
 		KEEP (IoFallback.o(.itcm))
-		KEEP (PrefetchAbort.o(.itcm))
 		. = 0xC00;
 		KEEP (ThumbDispatch.o(.itcm))
 		KEEP (ThumbLoad.o(.itcm))
@@ -235,7 +234,6 @@ SECTIONS
 		KEEP (GbaSoundAsm.o(.itcm))
 		KEEP (VMUndefinedMsr.o(.itcm))
 		KEEP (JitArmUndefinedBx.o(.itcm))
-		KEEP (JitArmUndefinedLdrPcImm.o(.itcm))
 		. = 0x3000;
 		KEEP (ThumbGetRn.o(.itcm))
 		*(.itcm)

@@ -144,6 +144,13 @@ clean:
 else
  
 DEPENDS	:=	$(OFILES:.o=.d)
+
+#---------------------------------------------------------------------------------
+# Code that is not performance critical is compiled as thumb optimized for size
+# to save space in vram.
+#---------------------------------------------------------------------------------
+ff.o: CFLAGS += -mthumb -Os
+JsonAppSettingsSerializer.o GbaBorderService.o GbaDisplayConfigurationService.o SplashScreen.o: CXXFLAGS += -mthumb -Os
  
 #---------------------------------------------------------------------------------
 # main targets
