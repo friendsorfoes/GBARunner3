@@ -154,7 +154,7 @@ DEPENDS	:=	$(OFILES:.o=.d)
 ff.o: CFLAGS += -Oz
 JsonAppSettingsSerializer.o GbaBorderService.o GbaDisplayConfigurationService.o SplashScreen.o RomGpio.o RomGpioRtc.o: CXXFLAGS += -Oz
 main.o Save.o SaveTagScanner.o SaveFlash.o SelfModifyingPatches.o HarvestMoonPatches.o \
-UnalignedReadPatches.o BadMixerPatch.o PatchSwi.o RomLinear.o RomMatrix.o MemoryProtectionConfiguration.o: CXXFLAGS += -Oz
+GameCodePatches.o BadMixerPatch.o PatchSwi.o RomLinear.o RomMatrix.o MemoryProtectionConfiguration.o: CXXFLAGS += -Oz
 tlsf.o mini-printf.o FatalError.o RomLinear.o RomMatrix.o BadMixerPatch.o FsIpc.o TimerStore.o GbaSound9.o JitCommon.o SystemIpc.o diskio.o ffsystem.o: CFLAGS += -Oz
 FsIpc.o TimerStore.o GbaSound9.o JitCommon.o SystemIpc.o OamManager.o RomGpio.o GlobalHeap.o Environment.o NitroEmulatorOutputStream.o Animator.o: CXXFLAGS += -Oz
  
