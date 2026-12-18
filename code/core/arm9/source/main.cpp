@@ -188,6 +188,62 @@ static void applyBiosJitPatches()
     gGbaBios[0x0134 >> 2] = 0xEE800090; // ldr pc, [r0, #-4] (jump to irq handler)
 }
 
+static bool sIsMultibootImage;
+
+/// @brief Determines whether the rom file is a multiboot image that must be run from ewram.
+///        This is a port of the heuristic used by mGBA (GBAIsMB).
+static bool detectMultibootImage(const u8* image, u32 imageSize)
+{
+    if (imageSize > 256 * 1024 || imageSize < 0x200)
+        return false;
+
+    u32 opcode = *(const u32*)(image + 0xC0);
+    if ((opcode & 0x0F000000) == 0x0A000000)
+    {
+        // branch
+        s32 immediate = ((s32)(opcode << 8)) >> 6;
+        if (immediate <= 0)
+            return false;
+        else if (immediate == 28)
+            return false; // ancient toolchain that is known to throw the detection for a loop
+        else if (immediate != 24)
+            return true;
+    }
+
+    u32 wramAddrs = 0;
+    u32 wramLoads = 0;
+    u32 romAddrs = 0;
+    u32 romLoads = 0;
+    u32 pc = 0xC0;
+    for (int i = 0; i < 128; i++)
+    {
+        pc += 4;
+        if (pc + 4 > imageSize)
+            break;
+        opcode = *(const u32*)(image + pc);
+        if ((opcode & ~0x1FFFFu) == 0x02000000)
+            wramAddrs++;
+        if ((opcode & ~0x1FFFFu) == 0x08000000)
+            romAddrs++;
+        // ldr rd, [pc, #+-imm] (word, immediate offset)
+        if ((opcode & 0x0E500000) == 0x04100000 && ((opcode >> 16) & 0xF) == 15 && (opcode >> 28) != 0xF)
+        {
+            u32 immediate = opcode & 0xFFF;
+            u32 address = (opcode & (1 << 23)) ? pc + 8 + immediate : pc + 8 - immediate;
+            if (address + 4 > imageSize || (address & 3))
+                break;
+            u32 value = *(const u32*)(image + address);
+            if ((value & ~0x1FFFFu) == 0x02000000)
+                wramLoads++;
+            if ((value & ~0x1FFFFu) == 0x08000000)
+                romLoads++;
+        }
+    }
+    if (romLoads + romAddrs >= 2)
+        return false;
+    return wramLoads + wramAddrs != 0;
+}
+
 static void loadGbaRom(const char* romPath)
 {
     UINT br;
@@ -205,6 +261,12 @@ static void loadGbaRom(const char* romPath)
     }
     // data reads of the rom can now use the linearly loaded copy
     rlin_mapWindowForDataReads();
+
+    sIsMultibootImage = detectMultibootImage((const u8*)ROM_LINEAR_DS_ADDRESS, f_size(&gFile));
+    if (sIsMultibootImage)
+    {
+        gLogger->Log(LogLevel::Debug, "Multiboot image detected\n");
+    }
 
     HarvestMoonPatches().TryApplyPatches(gRomHeader.gameCode);
     if (BadMixerPatch().TryApplyPatch())
@@ -523,6 +585,12 @@ extern "C" void gbaRunnerMain(int argc, char* argv[])
     memset((void*)GFX_BG_MAIN, 0, 64 * 1024);
     memset((void*)((u32)GFX_BG_MAIN + 0x40000), 0, 128 * 1024); // vram B
     memset((void*)GFX_OBJ_MAIN, 0, 32 * 1024);
+    if (sIsMultibootImage)
+    {
+        // multiboot images run from ewram, like after a transfer by the bios
+        memcpy((void*)0x02000000, (const void*)ROM_LINEAR_DS_ADDRESS, f_size(&gFile));
+        dc_flushRange((void*)0x02000000, 256 * 1024);
+    }
     memset(emu_ioRegisters, 0, sizeof(emu_ioRegisters));
     memu_initializeArmDispatchTable();
     vm_initializeUndefinedArmTable();
@@ -545,7 +613,9 @@ extern "C" void gbaRunnerMain(int argc, char* argv[])
     const auto& runSettings = gAppSettingsService.GetAppSettings().runSettings;
     VirtualMachine virtualMachine
     {
-        runSettings.skipBiosIntro ? (void*)&emu_resetVectorSkipBootAnimation : &gGbaBios[0],
+        sIsMultibootImage
+            ? (void*)&emu_resetVectorSkipBootAnimationMultiboot
+            : (runSettings.skipBiosIntro ? (void*)&emu_resetVectorSkipBootAnimation : &gGbaBios[0]),
         &gGbaBios[0x140 >> 2],
         &gGbaBios[0x128 >> 2]
     };
