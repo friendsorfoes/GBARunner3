@@ -63,6 +63,24 @@ static inline void sdc_setIrqForbiddenReplacementRange(u32 romAddress, u32 lengt
 /// @brief Initializes the sd cache.
 void sdc_init(void);
 
+/// @brief Maps the given rom blocks to a linearly loaded copy in main memory,
+///        such that data reads are served from that copy. Blocks that were
+///        permanently loaded for patching are not changed.
+void sdc_setLinearMapping(u32 romBlock, u32 blockCount, u8* dsAddress);
+
+/// @brief Removes mappings set by sdc_setLinearMapping.
+void sdc_clearLinearMapping(u32 romBlock, u32 blockCount, const u8* dsAddress);
+
+/// @brief Synchronously reads rom blocks from the sd card. This does not use the cache.
+///        Blocks beyond the end of the rom file are filled with 0xFF.
+/// @param romBlock The first rom block to read.
+/// @param blockCount The number of blocks to read.
+/// @param dst The destination. Must be 32-byte aligned and in main memory.
+void sdc_readRomBlocksDirect(u32 romBlock, u32 blockCount, void* dst);
+
+/// @brief Returns the size of the rom file in bytes.
+u32 sdc_getRomFileSize(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -11,19 +11,16 @@
 [[gnu::section(".ewram.bss")]]
 jit_state_t gJitState;
 
+static bool sJitDisabled;
+
 [[gnu::section(".itcm"), gnu::optimize("Oz")]]
 u32 jit_getJitBitsOffset(const void* ptr)
 {
     u32 jitBitsOffset;
     u32 offset;
 
-    if ((u32)ptr >= ROM_LINEAR_DS_ADDRESS && (u32)ptr < ROM_LINEAR_END_DS_ADDRESS)
-    {
-        // static rom region
-        jitBitsOffset = offsetof(jit_state_t, staticRomJitBits);
-        offset = (u32)ptr - ROM_LINEAR_DS_ADDRESS;
-    }
-    else if ((u32)ptr >= 0x03000000 && (u32)ptr < 0x04000000)
+    // note: the linear rom window is handled by jit_getJitBits and jit_getJitAuxBits
+    if ((u32)ptr >= 0x03000000 && (u32)ptr < 0x04000000)
     {
         // IWRAM
         jitBitsOffset = offsetof(jit_state_t, iWramJitBits);
@@ -63,7 +60,7 @@ void* jit_findBlockStart(const void* ptr)
         // sd cache
         return (void*)((u32)ptr & ~SDC_BLOCK_MASK);
     }
-    else if ((u32)ptr >= ROM_LINEAR_DS_ADDRESS && (u32)ptr < ROM_LINEAR_END_DS_ADDRESS)
+    else if (rlin_isDsAddressInWindow((u32)ptr))
     {
         // static rom region
         return (void*)ROM_LINEAR_DS_ADDRESS;
@@ -79,10 +76,10 @@ void* jit_findBlockEnd(const void* ptr)
         // sd cache
         return (void*)(((u32)ptr & ~SDC_BLOCK_MASK) + SDC_BLOCK_SIZE);
     }
-    else if ((u32)ptr >= ROM_LINEAR_DS_ADDRESS && (u32)ptr < ROM_LINEAR_END_DS_ADDRESS)
+    else if (rlin_isDsAddressInWindow((u32)ptr))
     {
         // static rom region
-        return (void*)ROM_LINEAR_END_DS_ADDRESS;
+        return (void*)gRomLinear.dsEnd;
     }
     // no significant block boundary
     return (void*)0xFFFFFFFF;
@@ -91,9 +88,11 @@ void* jit_findBlockEnd(const void* ptr)
 [[gnu::section(".itcm")]]
 bool jit_isBlockJitted(void* ptr)
 {
-    if ((u32)ptr >= ROM_LINEAR_GBA_ADDRESS)
+    if ((u32)ptr >= 0x08000000)
     {
-        ptr = (void*)((u32)ptr - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS);
+        if (!rlin_isGbaAddressInWindow((u32)ptr))
+            return true; // code outside of the window is not processed by the jit
+        ptr = (void*)rlin_gbaToDs((u32)ptr);
     }
 
     const u8* const jitBits = jit_getJitBits(ptr);
@@ -104,9 +103,15 @@ bool jit_isBlockJitted(void* ptr)
 [[gnu::section(".itcm")]]
 void jit_ensureBlockJitted(void* ptr)
 {
-    if ((u32)ptr >= ROM_LINEAR_GBA_ADDRESS)
+    if ((u32)ptr >= 0x08000000)
     {
-        ptr = (void*)((u32)ptr - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS);
+        if (!rlin_isGbaAddressInWindow((u32)ptr))
+        {
+            // Code outside of the window cannot be processed here. It will be
+            // processed when the window is moved to include it (prefetch abort).
+            return;
+        }
+        ptr = (void*)rlin_gbaToDs((u32)ptr);
     }
 
     const u8* const jitBits = jit_getJitBits(ptr);
@@ -129,10 +134,20 @@ void jit_init(void)
 {
     memset(&gJitState, 0, sizeof(gJitState));
     gJitState.dummyJitBits = ~0u;
+    jit_resetRomWindowBits();
+}
+
+void jit_resetRomWindowBits(void)
+{
+    u8 value = sJitDisabled ? 0xFF : 0;
+    memset(gRomLinear.jitBits, value, gRomLinear.maxSize / 16);
+    memset(gRomLinear.jitAuxBits, 0, gRomLinear.maxSize / 8);
 }
 
 void jit_disable(void)
 {
+    sJitDisabled = true;
+    jit_resetRomWindowBits();
     memset(gJitState.staticRomJitBits, 0xFF, sizeof(gJitState.staticRomJitBits));
     memset(gJitState.dynamicRomJitBits, 0xFF, sizeof(gJitState.dynamicRomJitBits));
     memset(gJitState.iWramJitBits, 0xFF, sizeof(gJitState.iWramJitBits));

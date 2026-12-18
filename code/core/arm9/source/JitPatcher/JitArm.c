@@ -193,6 +193,7 @@ void jit_processArmBlock(u32* ptr)
         *jitBits |= bitMask;
         if (bitIdx == 6)
             jitBits++;
+        rlin_markDsAddressModified((u32)ptr);
         if (!jit_processArmInstruction(ptr))
         {
             break;
@@ -395,7 +396,7 @@ u32* jit_handleArmUndefined(u32 instruction, u32* instructionPtr, u32* registers
             }
             u32 address = (rn + op2) & ~3;
             u32 branchDestination;
-            if (address >= ROM_LINEAR_DS_ADDRESS && address < ROM_LINEAR_END_DS_ADDRESS)
+            if (rlin_isDsAddressInWindow(address))
             {
                 branchDestination = *(u32*)address;
             }

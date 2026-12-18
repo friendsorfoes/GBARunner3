@@ -26,14 +26,24 @@ ensureJittedCommonHiReg:
     ldr r8, [sp, #-4]
 
 ensureJittedCommon:
-    cmp r8, #ROM_LINEAR_GBA_ADDRESS
-        addhs r8, r8, #(ROM_LINEAR_DS_ADDRESS - ROM_LINEAR_GBA_ADDRESS)
-
     ldr r10, [r12, #(vm_undefinedSpsr - vm_armUndefinedDispatchTable)]
     tst r8, #1
         orrne r10, r10, #0x20 // thumb bit
+
+    ldr r12,= gRomLinear
+    ldr lr, [r12, #ROM_LINEAR_OFFS_SIZE]
+    cmp r8, #0x08000000
+    blo 3f
+    // GBA rom address; convert to DS address if inside the linear rom window
+    ldr r9, [r12, #ROM_LINEAR_OFFS_GBA_BASE]
+    sub r9, r8, r9
+    cmp r9, lr
+        addlo r8, r9, #ROM_LINEAR_DS_ADDRESS
+        blo ensureJittedStaticRom
+    b 1f
+3:
     sub r9, r8, #ROM_LINEAR_DS_ADDRESS
-    cmp r9, #ROM_LINEAR_SIZE
+    cmp r9, lr
     blo ensureJittedStaticRom
     mov r9, r8, lsr #24
     cmp r9, #3
@@ -48,7 +58,7 @@ ensureJittedCommon:
     movs pc, r8
 
 ensureJittedStaticRom:
-    ldr r11,= gJitState // staticRomJitBits
+    ldr r11, [r12, #ROM_LINEAR_OFFS_JIT_BITS]
     mov r9, r9, lsr #1
     ldrb r11, [r11, r9, lsr #3]
     and r9, r9, #0x7
@@ -75,6 +85,8 @@ ensureJittedIWram:
     msrcs spsr, r10
     movcss pc, r8
     b 1b
+
+.pool
 
 .section ".dtcm", "aw"
 

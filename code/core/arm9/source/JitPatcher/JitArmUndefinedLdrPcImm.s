@@ -17,16 +17,21 @@
         .else
             // pc
             add r8, r11, #4
-            cmp r11, #ROM_LINEAR_DS_ADDRESS
-            blo jit_armUndefinedLdrPcImmCommon
-            cmp r11, #ROM_LINEAR_END_DS_ADDRESS
-            bhs jit_armUndefinedLdrPcImmCommon
-            add r8, r8, #(ROM_LINEAR_GBA_ADDRESS - ROM_LINEAR_DS_ADDRESS)
-            b jit_armUndefinedLdrPcImmCommon
+            b jit_armUndefinedLdrPcImmPc
         .endif
 .endm
 
 generate jit_armUndefinedLdrPcImmRn, 16
+
+jit_armUndefinedLdrPcImmPc:
+    // convert the pc to a GBA address if it is inside the linear rom window
+    ldr r10,= gRomLinear
+    ldr r9, [r10, #ROM_LINEAR_OFFS_SIZE]
+    sub r12, r11, #ROM_LINEAR_DS_ADDRESS
+    cmp r12, r9
+        ldrlo r9, [r10, #ROM_LINEAR_OFFS_DS_TO_GBA]
+        addlo r8, r8, r9
+    b jit_armUndefinedLdrPcImmCommon
 
 jit_armUndefinedLdrPcImmCommonHiReg:
     ldr r8, [sp, #-4]
@@ -49,6 +54,8 @@ jit_armUndefinedLdrPcImmCommon:
     pop {r0-r3}
     msr spsr, r10
     movs pc, r9
+
+.pool
 
 .section ".dtcm", "aw"
 

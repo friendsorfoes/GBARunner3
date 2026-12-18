@@ -9,13 +9,23 @@ arm_func jit_thumbEnsureJittedHiReg
     ldr r8, [sp, #-4]
 
 arm_func jit_thumbEnsureJitted
-    cmp r8, #ROM_LINEAR_GBA_ADDRESS
-        addhs r8, r8, #(ROM_LINEAR_DS_ADDRESS - ROM_LINEAR_GBA_ADDRESS)
-    sub lr, r8, #ROM_LINEAR_DS_ADDRESS
-    cmp lr, #ROM_LINEAR_SIZE
+    ldr r12,= gRomLinear
+    ldr r9, [r12, #ROM_LINEAR_OFFS_SIZE]
+    cmp r8, #0x08000000
+    blo 3f
+    // GBA rom address; convert to DS address if inside the linear rom window
+    ldr lr, [r12, #ROM_LINEAR_OFFS_GBA_BASE]
+    sub lr, r8, lr
+    cmp lr, r9
     bhs 1f
-
-    ldr r12,= gJitState // staticRomJitBits
+    add r8, lr, #ROM_LINEAR_DS_ADDRESS
+    b 5f
+3:
+    sub lr, r8, #ROM_LINEAR_DS_ADDRESS
+    cmp lr, r9
+    bhs 1f
+5:
+    ldr r12, [r12, #ROM_LINEAR_OFFS_JIT_BITS]
     movs lr, lr, lsr #1
         biccc r10, r10, #0x20 // thumb bit
     ldrb r12, [r12, lr, lsr #3]
@@ -46,3 +56,5 @@ arm_func jit_thumbEnsureJitted
 2:
     msr spsr, r10
     movs pc, r8
+
+.pool

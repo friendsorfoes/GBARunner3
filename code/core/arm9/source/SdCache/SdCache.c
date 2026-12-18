@@ -234,23 +234,133 @@ const void* sdc_loadRomBlockDirect(u32 romAddress)
     return cacheBlock;
 }
 
+static inline bool isRegularCacheBlock(const void* data)
+{
+    return (u32)data >= (u32)&sdc_cache[0][0] && (u32)data < (u32)&sdc_cache[0][0] + sBlockCount * SDC_BLOCK_SIZE;
+}
+
+static inline bool isPermanentCacheBlock(const void* data)
+{
+    return (u32)data >= (u32)&sdc_cache[0][0] + sBlockCount * SDC_BLOCK_SIZE && (u32)data < (u32)&sdc_cache[0][0] + SDC_BLOCK_COUNT * SDC_BLOCK_SIZE;
+}
+
 void* sdc_loadRomBlockForPatching(u32 romAddress)
 {
     u32 romBlock = ((romAddress << 7) >> 7) / SDC_BLOCK_SIZE;
     void* data = sdc_romBlockToCacheBlock[romBlock];
     // if not loaded at all yet, or not permanent
-    if (!data || (u32)data < (u32)&sdc_cache[sBlockCount][0])
+    if (!isPermanentCacheBlock(data))
     {
         if (data)
         {
             // if already loaded, but not permanent, invalidate block
             sdc_romBlockToCacheBlock[romBlock] = NULL;
-            sCacheBlockToRomBlock[((u32)data - (u32)&sdc_cache[0][0]) / SDC_BLOCK_SIZE] = SDC_ROM_BLOCK_INVALID;
+            if (isRegularCacheBlock(data))
+            {
+                sCacheBlockToRomBlock[((u32)data - (u32)&sdc_cache[0][0]) / SDC_BLOCK_SIZE] = SDC_ROM_BLOCK_INVALID;
+            }
         }
 
-        data = loadRomBlock(romBlock, --sBlockCount);
+        // make sure the block to be used is not in use anymore
+        u32 newBlock = --sBlockCount;
+        u32 oldRomBlock = sCacheBlockToRomBlock[newBlock];
+        if (oldRomBlock != SDC_ROM_BLOCK_INVALID)
+        {
+            sdc_romBlockToCacheBlock[oldRomBlock] = NULL;
+            sCacheBlockToRomBlock[newBlock] = SDC_ROM_BLOCK_INVALID;
+        }
+
+        data = loadRomBlock(romBlock, newBlock);
     }
     return (void*)((u32)data + (romAddress & SDC_BLOCK_MASK));
+}
+
+void sdc_setLinearMapping(u32 romBlock, u32 blockCount, u8* dsAddress)
+{
+    u32 irqs = arm_disableIrqs();
+    for (u32 i = 0; i < blockCount; i++)
+    {
+        void* data = sdc_romBlockToCacheBlock[romBlock + i];
+        if (isPermanentCacheBlock(data))
+        {
+            // keep patched blocks
+            continue;
+        }
+        if (isRegularCacheBlock(data))
+        {
+            sCacheBlockToRomBlock[((u32)data - (u32)&sdc_cache[0][0]) / SDC_BLOCK_SIZE] = SDC_ROM_BLOCK_INVALID;
+        }
+        sdc_romBlockToCacheBlock[romBlock + i] = dsAddress + i * SDC_BLOCK_SIZE;
+    }
+    arm_restoreIrqs(irqs);
+}
+
+void sdc_clearLinearMapping(u32 romBlock, u32 blockCount, const u8* dsAddress)
+{
+    u32 irqs = arm_disableIrqs();
+    for (u32 i = 0; i < blockCount; i++)
+    {
+        if (sdc_romBlockToCacheBlock[romBlock + i] == dsAddress + i * SDC_BLOCK_SIZE)
+        {
+            sdc_romBlockToCacheBlock[romBlock + i] = NULL;
+        }
+    }
+    arm_restoreIrqs(irqs);
+}
+
+u32 sdc_getRomFileSize(void)
+{
+    return f_size(&gFile);
+}
+
+void sdc_readRomBlocksDirect(u32 romBlock, u32 blockCount, void* dst)
+{
+    // make sure no fetch is in progress
+    u32 irqs = fs_waitForCompletionOfCurrentTransaction(true);
+    if (isCurrentlyFetching())
+    {
+        finishFetch();
+    }
+    arm_restoreIrqs(irqs);
+
+    FsDevice device = gFile.obj.fs->pdrv == DEV_FAT ? FS_DEVICE_DLDI : FS_DEVICE_DSI_SD;
+    u8* dstPtr = (u8*)dst;
+    u32 runStartSector = 0;
+    u32 runSectorCount = 0;
+    u8* runDst = NULL;
+    for (u32 i = 0; i < blockCount; i++)
+    {
+        u32 sector = getSdSectorOfRomBlock(romBlock + i);
+        if (sector == 0)
+        {
+            // beyond the end of the file
+            if (runSectorCount != 0)
+            {
+                fs_readSectors(device, runDst, runStartSector, runSectorCount);
+                runSectorCount = 0;
+            }
+            memset(dstPtr, 0xFF, SDC_BLOCK_SIZE);
+        }
+        else if (runSectorCount != 0 && sector == runStartSector + runSectorCount && runSectorCount < 256)
+        {
+            runSectorCount += SDC_BLOCK_SIZE / 512;
+        }
+        else
+        {
+            if (runSectorCount != 0)
+            {
+                fs_readSectors(device, runDst, runStartSector, runSectorCount);
+            }
+            runStartSector = sector;
+            runSectorCount = SDC_BLOCK_SIZE / 512;
+            runDst = dstPtr;
+        }
+        dstPtr += SDC_BLOCK_SIZE;
+    }
+    if (runSectorCount != 0)
+    {
+        fs_readSectors(device, runDst, runStartSector, runSectorCount);
+    }
 }
 
 void sdc_init(void)

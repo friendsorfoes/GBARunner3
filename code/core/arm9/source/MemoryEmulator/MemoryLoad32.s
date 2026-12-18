@@ -91,8 +91,11 @@ arm_func memu_load32BiosContinue
     bx lr
 
 arm_func memu_load32Ewram
-    cmp r8, #ROM_LINEAR_END_DS_ADDRESS
-        addhs r9, r8, #(ROM_LINEAR_GBA_ADDRESS - ROM_LINEAR_DS_ADDRESS)
+    ldr r9,= gRomLinear
+    ldr r10, [r9, #ROM_LINEAR_OFFS_DS_END]
+    cmp r8, r10
+        ldrhs r10, [r9, #ROM_LINEAR_OFFS_DS_TO_GBA]
+        addhs r9, r8, r10
         bhs memu_load32RomHiContinue
 
     bic r9, r8, #0x00FC0000

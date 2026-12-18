@@ -9,6 +9,7 @@
 #include "SaveTypeInfo.h"
 #include "VirtualMachine/VMNestedIrq.h"
 #include "MemoryEmulator/RomDefs.h"
+#include "MemoryEmulator/RomLinear.h"
 #include "IpcChannels.h"
 #include "GbaSaveIpcCommand.h"
 #include "Save.h"
@@ -29,12 +30,11 @@ static u32 sSkipSaveCheckInstruction;
 
 bool sav_tryPatchFunction(const u32* signature, u32 saveSwiNumber, void* patchFunction)
 {
-    u32* function = (u32*)mem_fastSearch16((const u32*)ROM_LINEAR_DS_ADDRESS, ROM_LINEAR_SIZE, signature);
-    if (!function)
+    u32 count = rlin_patchAllOccurrences16(signature, SAVE_THUMB_SWI(saveSwiNumber));
+    if (count == 0)
         return false;
 
     sav_swiTable[saveSwiNumber] = patchFunction;
-    *(u16*)function = SAVE_THUMB_SWI(saveSwiNumber);
     return true;
 }
 

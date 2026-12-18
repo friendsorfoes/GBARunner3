@@ -11,6 +11,7 @@
 #include "VirtualMachine/VMNestedIrq.h"
 #include "GbaDma.h"
 #include "MemoryEmulator/RomDefs.h"
+#include "MemoryEmulator/RomLinear.h"
 #include "DmaTransfer.h"
 
 DTCM_DATA dma_state_t dma_state;
@@ -362,7 +363,7 @@ ITCM_CODE static void dmaStop(int channel, GbaDmaChannel* dmaIoBase)
 ITCM_CODE static void dmaStartHBlank(int channel, GbaDmaChannel* dmaIoBase, u32 value)
 {
     u32 src = dmaIoBase->src;
-    if ((src >= ROM_LINEAR_DS_ADDRESS && src < ROM_LINEAR_END_DS_ADDRESS))
+    if (rlin_isDsAddressInWindow(src))
         return;
     dmaIoBase->control = value;
     dma_state.dmaFlags |= DMA_FLAG_HBLANK(channel);
@@ -377,7 +378,7 @@ ITCM_CODE static void dmaStartHBlank(int channel, GbaDmaChannel* dmaIoBase, u32 
 ITCM_CODE static void dmaStartVBlank(int channel, GbaDmaChannel* dmaIoBase, u32 value)
 {
     u32 src = dmaIoBase->src;
-    if ((src >= ROM_LINEAR_DS_ADDRESS && src < ROM_LINEAR_END_DS_ADDRESS))
+    if (rlin_isDsAddressInWindow(src))
         return;
     dmaIoBase->control = value;
     dma_state.dmaFlags |= DMA_FLAG_VBLANK(channel);
@@ -462,7 +463,7 @@ ITCM_CODE static void dmaStartSound(int channel, GbaDmaChannel* dmaIoBase, u32 v
 ITCM_CODE static void dmaStartSpecial(int channel, GbaDmaChannel* dmaIoBase, u32 value)
 {
     u32 src = dmaIoBase->src;
-    if ((src >= ROM_LINEAR_DS_ADDRESS && src < ROM_LINEAR_END_DS_ADDRESS))
+    if (rlin_isDsAddressInWindow(src))
         return;
     switch (channel)
     {
@@ -483,10 +484,10 @@ ITCM_CODE static void dmaStartImmediate(int channel, GbaDmaChannel* dmaIoBase, u
     if (count == 0)
         count = 0x10000;
     u32 src = dmaIoBase->src;
-    if (src >= ROM_LINEAR_DS_ADDRESS && src < ROM_LINEAR_END_DS_ADDRESS)
+    if (rlin_isDsAddressInWindow(src))
     {
         // assume this is a pc-relative rom address
-        src = src + ROM_LINEAR_GBA_ADDRESS - ROM_LINEAR_DS_ADDRESS;
+        src = rlin_dsToGba(src);
     }
     u32 dst = dmaIoBase->dst;
     bool irqYieldingState = vm_disableIrqYielding();

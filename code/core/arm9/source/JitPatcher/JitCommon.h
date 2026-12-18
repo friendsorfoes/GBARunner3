@@ -1,4 +1,5 @@
 #pragma once
+#include "MemoryEmulator/RomLinear.h"
 
 typedef struct
 {
@@ -53,6 +54,9 @@ u32 jit_getJitBitsOffset(const void* ptr);
 /// @return A pointer to the word containing the JIT bits for the given address.
 static inline u8* jit_getJitBits(const void* ptr)
 {
+    u32 romOffset = (u32)ptr - ROM_LINEAR_DS_ADDRESS;
+    if (romOffset < gRomLinear.size)
+        return gRomLinear.jitBits + (romOffset >> 4);
     u32 offset = jit_getJitBitsOffset(ptr);
     return (u8*)gJitState.staticRomJitBits + offset;
 }
@@ -62,6 +66,9 @@ static inline u8* jit_getJitBits(const void* ptr)
 /// @return A pointer to the word containing the JIT auxillary bits for the given address.
 static inline u16* jit_getJitAuxBits(const void* ptr)
 {
+    u32 romOffset = (u32)ptr - ROM_LINEAR_DS_ADDRESS;
+    if (romOffset < gRomLinear.size)
+        return gRomLinear.jitAuxBits + (romOffset >> 4);
     u32 offset = jit_getJitBitsOffset(ptr);
     return (u16*)gJitState.staticRomJitAuxBits + offset;
 }
@@ -83,6 +90,10 @@ void jit_ensureBlockJitted(void* ptr);
 void jit_init(void);
 
 void jit_disable(void);
+
+/// @brief Resets the JIT bits of the linear rom window. Must be called when
+///        the contents of the window are reloaded.
+void jit_resetRomWindowBits(void);
 
 #ifdef __cplusplus
 }

@@ -7,6 +7,7 @@
 #include "SaveFlashDefinitions.h"
 #include "SaveTypeInfo.h"
 #include "MemoryEmulator/RomDefs.h"
+#include "MemoryEmulator/RomLinear.h"
 #include "SaveFlash.h"
 
 #define MAKER_ID_MACRONIX           0xC2
@@ -198,20 +199,18 @@ bool flash_patchV120(const SaveTypeInfo* saveTypeInfo, FIL* romFile, u32 tagRomA
         return false;
     }
 
-    u32* pIdentify = (u32*)mem_fastSearch16((const u32*)ROM_LINEAR_DS_ADDRESS, ROM_LINEAR_SIZE, sIdentifyFlashV120Sig);
-    if (!pIdentify)
+    if (rlin_patchAllOccurrences16(sIdentifyFlashV120Sig, SAVE_THUMB_SWI(0)) == 0)
     {
         return false;
     }
 
     sav_swiTable[0] = (void*)identifyFlash512;
-    *(u16*)pIdentify = SAVE_THUMB_SWI(0);
 
     sav_swiTable[1] = (void*)readFlash;
-    *(u16*)((*(u32*)(tempBuffer + FLASH_V120_OFFSET_READ) & ~1) - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS) = SAVE_THUMB_SWI(1);
+    rlin_patch16(*(u32*)(tempBuffer + FLASH_V120_OFFSET_READ) & ~1, SAVE_THUMB_SWI(1));
 
     sav_swiTable[2] = (void*)verifyFlashSector;
-    *(u16*)((*(u32*)(tempBuffer + FLASH_V120_OFFSET_VERIFY_SECTOR) & ~1) - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS) = SAVE_THUMB_SWI(2);
+    rlin_patch16(*(u32*)(tempBuffer + FLASH_V120_OFFSET_VERIFY_SECTOR) & ~1, SAVE_THUMB_SWI(2));
 
     initializeFlash512();
     return true;
@@ -224,20 +223,18 @@ bool flash_patchV123(const SaveTypeInfo* saveTypeInfo, FIL* romFile, u32 tagRomA
         return false;
     }
 
-    u32* pIdentify = (u32*)mem_fastSearch16((const u32*)ROM_LINEAR_DS_ADDRESS, ROM_LINEAR_SIZE, sIdentifyFlashV123Sig);
-    if (!pIdentify)
+    if (rlin_patchAllOccurrences16(sIdentifyFlashV123Sig, SAVE_THUMB_SWI(0)) == 0)
     {
         return false;
     }
 
     sav_swiTable[0] = (void*)identifyFlash512;
-    *(u16*)pIdentify = SAVE_THUMB_SWI(0);
 
     sav_swiTable[1] = (void*)readFlash;
-    *(u16*)((*(u32*)(tempBuffer + FLASH_V120_OFFSET_READ) & ~1) - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS) = SAVE_THUMB_SWI(1);
+    rlin_patch16(*(u32*)(tempBuffer + FLASH_V120_OFFSET_READ) & ~1, SAVE_THUMB_SWI(1));
 
     sav_swiTable[2] = (void*)verifyFlashSector;
-    *(u16*)((*(u32*)(tempBuffer + FLASH_V120_OFFSET_VERIFY_SECTOR) & ~1) - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS) = SAVE_THUMB_SWI(2);
+    rlin_patch16(*(u32*)(tempBuffer + FLASH_V120_OFFSET_VERIFY_SECTOR) & ~1, SAVE_THUMB_SWI(2));
 
     initializeFlash512();
     return true;
@@ -250,20 +247,18 @@ bool flash_patchV126(const SaveTypeInfo* saveTypeInfo, FIL* romFile, u32 tagRomA
         return false;
     }
 
-    u32* pIdentify = (u32*)mem_fastSearch16((const u32*)ROM_LINEAR_DS_ADDRESS, ROM_LINEAR_SIZE, sIdentifyFlashV123Sig);
-    if (!pIdentify)
+    if (rlin_patchAllOccurrences16(sIdentifyFlashV123Sig, SAVE_THUMB_SWI(0)) == 0)
     {
         return false;
     }
 
     sav_swiTable[0] = (void*)identifyFlash512;
-    *(u16*)pIdentify = SAVE_THUMB_SWI(0);
 
     sav_swiTable[1] = (void*)readFlash;
-    *(u16*)((*(u32*)(tempBuffer + FLASH_V120_OFFSET_READ) & ~1) - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS) = SAVE_THUMB_SWI(1);
+    rlin_patch16(*(u32*)(tempBuffer + FLASH_V120_OFFSET_READ) & ~1, SAVE_THUMB_SWI(1));
 
     sav_swiTable[2] = (void*)verifyFlashSector;
-    *(u16*)((*(u32*)(tempBuffer + FLASH_V120_OFFSET_VERIFY_SECTOR) & ~1) - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS) = SAVE_THUMB_SWI(2);
+    rlin_patch16(*(u32*)(tempBuffer + FLASH_V120_OFFSET_VERIFY_SECTOR) & ~1, SAVE_THUMB_SWI(2));
 
     if (sav_tryPatchFunction(sVerifyFlashV126Sig, 3, (void*)verifyFlash))
     {

@@ -36,6 +36,7 @@
 #include "MemoryProtectionConfiguration.h"
 #include "MemoryProtectionUnit.h"
 #include "MemoryEmulator/RomDefs.h"
+#include "MemoryEmulator/RomLinear.h"
 #include "Application/GbaDisplayConfigurationService.h"
 #include "Application/GbaBorderService.h"
 #include "Application/SplashScreen.h"
@@ -194,8 +195,16 @@ static void loadGbaRom(const char* romPath)
     f_open(&gFile, romPath, FA_OPEN_EXISTING | FA_READ);
     sdc_init();
     f_read(&gFile, &gRomHeader, sizeof(GbaHeader), &br);
+    rlin_init(f_size(&gFile));
     f_lseek(&gFile, ROM_LINEAR_GBA_ADDRESS - 0x08000000);
-    f_read(&gFile, (void*)ROM_LINEAR_DS_ADDRESS, ROM_LINEAR_SIZE, &br);
+    f_read(&gFile, (void*)ROM_LINEAR_DS_ADDRESS, gRomLinear.size, &br);
+    if (br < gRomLinear.size)
+    {
+        // open bus beyond the end of the rom
+        memset((u8*)ROM_LINEAR_DS_ADDRESS + br, 0xFF, gRomLinear.size - br);
+    }
+    // data reads of the rom can now use the linearly loaded copy
+    rlin_mapWindowForDataReads();
 
     HarvestMoonPatches().TryApplyPatches(gRomHeader.gameCode);
     if (BadMixerPatch().TryApplyPatch())
@@ -293,12 +302,13 @@ static void applyGameJitPatches()
         if (jitPatchAddress >= 0x08000000u && jitPatchAddress < 0x0A000000u)
         {
             gLogger->Log(LogLevel::Debug, "0x%08X\n", jitPatchAddress);
-            if (jitPatchAddress >= ROM_LINEAR_GBA_ADDRESS && jitPatchAddress < ROM_LINEAR_END_GBA_ADDRESS)
-            {
-                jit_processArmInstruction(reinterpret_cast<u32*>(jitPatchAddress - ROM_LINEAR_GBA_ADDRESS + ROM_LINEAR_DS_ADDRESS));
-            }
-
-            jit_processArmInstruction(static_cast<u32*>(sdc_loadRomBlockForPatching(jitPatchAddress)));
+            jitPatchAddress &= ~3;
+            u32* cachePtr = static_cast<u32*>(sdc_loadRomBlockForPatching(jitPatchAddress));
+            u32 instruction = *cachePtr;
+            jit_processArmInstruction(&instruction);
+            // patch the code in the linear rom window (also when it is moved later)
+            rlin_patch32(0x08000000 | (jitPatchAddress & 0x01FFFFFF), instruction);
+            *cachePtr = instruction;
         }
     }
 }
@@ -519,7 +529,7 @@ extern "C" void gbaRunnerMain(int argc, char* argv[])
     setupJit();
     dma_init();
     gbas_init();
-    dc_flushRange((void*)ROM_LINEAR_DS_ADDRESS, ROM_LINEAR_SIZE);
+    dc_flushRange((void*)ROM_LINEAR_DS_ADDRESS, gRomLinear.size);
     dc_flushRange(gGbaBios, sizeof(gGbaBios));
     ic_invalidateAll();
     setupWramInstructionCache();

@@ -30,6 +30,7 @@ void jit_processThumbBlock(u16* ptr)
         *jitBits |= bitMask;
         if (bitIdx == 7)
             jitBits++;
+        rlin_markDsAddressModified((u32)ptr);
         u32 auxBitIdx = (u32)ptr & 0xF;
         u32 instruction = *ptr;
         if ((instruction & 0xFF00) == 0xDF00)
