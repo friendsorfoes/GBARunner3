@@ -6,7 +6,12 @@
 #include "VirtualMachine/VMNestedIrq.h"
 #include "cp15.h"
 #include "Cpsr.h"
+#include "Gui/FatalError.h"
 #include "SdCache.h"
+
+/// @brief Size of the cluster link map of the rom file. This is enough for
+///        a file of 2047 fragments.
+#define ROM_CLUSTER_TABLE_LENGTH    4096
 
 typedef struct
 {
@@ -33,7 +38,8 @@ static u32 sTabuLevel;
 static u32 sTabuBlocks[2];
 vu32 gSdCacheIrqForbiddenRomBlockReplacementRange;
 
-static DWORD sClusterTable[512];
+[[gnu::section(".ewram.bss")]]
+static DWORD sClusterTable[ROM_CLUSTER_TABLE_LENGTH];
 
 // temporarily
 extern FIL gFile;
@@ -444,12 +450,16 @@ void sdc_init(void)
     sTabuBlocks[1] = SDC_BLOCK_INVALID;
     gIrqYieldingEnabled = true;
 
-    sClusterTable[0] = sizeof(sClusterTable) / sizeof(DWORD);
+    sClusterTable[0] = ROM_CLUSTER_TABLE_LENGTH;
     gFile.cltbl = sClusterTable;
-    u32 result = f_lseek(&gFile, CREATE_LINKMAP);
-    if (result != FR_OK)
+    FRESULT result = f_lseek(&gFile, CREATE_LINKMAP);
+    // rom data is read directly by sector, which needs a complete table
+    if (result == FR_NOT_ENOUGH_CORE)
     {
-        logAddress(0xDEADBEEF);
-        logAddress(result);
+        err_showFatalError("The ROM file is too fragmented.\nDelete it and copy it to the card again.");
+    }
+    else if (result != FR_OK)
+    {
+        err_showFatalError("Could not read the ROM file.");
     }
 }
