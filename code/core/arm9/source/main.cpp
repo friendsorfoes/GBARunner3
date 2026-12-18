@@ -28,6 +28,7 @@
 #include "JitPatcher/JitArm.h"
 #include "Peripherals/Sound/GbaSound9.h"
 #include "Patches/HarvestMoonPatches.h"
+#include "Patches/UnalignedReadPatches.h"
 #include "Peripherals/RomGpio/RomGpio.h"
 #include "Gui/FatalError.h"
 #include "Patches/BadMixerPatch.h"
@@ -309,6 +310,7 @@ static void loadGbaRom(const char* romPath)
     }
 
     HarvestMoonPatches().TryApplyPatches(gRomHeader.gameCode);
+    UnalignedReadPatches().TryApplyPatches(gRomHeader.gameCode);
     if (BadMixerPatch().TryApplyPatch())
     {
         gLogger->Log(LogLevel::Debug, "Bad mixer patch applied\n");
