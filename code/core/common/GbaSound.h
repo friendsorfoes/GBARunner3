@@ -4,6 +4,9 @@ typedef struct
 {
     u32 curPlaySampleCount;
     u32 curPlaySamples;
+    /// @brief Number of samples that could not be played because the fifo was empty.
+    ///        These are skipped when data arrives, to stay in sync with the timer.
+    volatile u32 missedSamples;
 } gbas_direct_channel7_t;
 
 typedef struct
